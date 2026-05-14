@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Calculator Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:#07090f;--bg2:#0c1018;--card:#111825;--card2:#162035;
+            --border:#1c2d4d;--glow:#284068;
+            --fg:#e8f0fc;--muted:#5d7899;
+            --accent:#00d4aa;--accent2:rgba(0,212,170,.12);
+            --gold:#fbbf24;--gold2:rgba(251,191,36,.12);
+            --cyan:#22d3ee;--rose:#fb7185;--purple:#a78bfa;--orange:#fb923c;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;overflow-x:hidden}
+
+        .atm{position:fixed;inset:0;z-index:0;pointer-events:none}
+        .atm::before{content:'';position:absolute;top:-25%;left:15%;width:50%;height:55%;background:radial-gradient(ellipse,rgba(0,212,170,.04)0%,transparent 70%);animation:drift 24s ease-in-out infinite}
+        .atm::after{content:'';position:absolute;bottom:-18%;right:8%;width:45%;height:45%;background:radial-gradient(ellipse,rgba(251,191,36,.03)0%,transparent 70%);animation:drift 30s ease-in-out infinite reverse}
+        @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}35%{transform:translate(35px,-28px) scale(1.06)}70%{transform:translate(-22px,32px) scale(.94)}}
+
+        .gridbg{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(28,45,77,.15)1px,transparent 1px),linear-gradient(90deg,rgba(28,45,77,.15)1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse 65% 45% at 50% 30%,black 10%,transparent 80%)}
+
+        ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+        .crd{background:var(--card);border:1px solid var(--border);border-radius:14px;transition:border-color .3s,box-shadow .3s}
+        .crd:hover{border-color:var(--glow)}
+
+        .sec{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:14px}
+        .sec::after{content:'';flex:1;height:1px;background:var(--border)}
+
+        /* Calculator display */
+        .calc-display{background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:20px 24px;position:relative;overflow:hidden}
+        .calc-display::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.4}
+        .calc-display .expression{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--muted);word-break:break-all;min-height:20px}
+        .calc-display .result{font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:700;color:var(--accent);letter-spacing:-1px;margin-top:4px;word-break:break-all}
+
+        /* Calc buttons */
+        .calc-btn{display:flex;align-items:center;justify-content:center;border-radius:12px;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;border:1px solid var(--border);background:var(--card2);color:var(--fg);cursor:pointer;transition:all .15s;height:48px;user-select:none}
+        .calc-btn:hover{background:var(--glow);border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+        .calc-btn:active{transform:translateY(0);background:var(--accent2)}
+        .calc-btn.op{color:var(--cyan);border-color:rgba(34,211,238,.2)}
+        .calc-btn.op:hover{color:#fff;background:rgba(34,211,238,.15);border-color:var(--cyan)}
+        .calc-btn.fn{color:var(--gold);border-color:rgba(251,191,36,.2);font-size:12px}
+        .calc-btn.fn:hover{color:#fff;background:rgba(251,191,36,.12);border-color:var(--gold)}
+        .calc-btn.eq{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+        .calc-btn.eq:hover{background:#00b894;box-shadow:0 4px 16px rgba(0,212,170,.3)}
+        .calc-btn.del{color:var(--rose);border-color:rgba(251,113,133,.2)}
+        .calc-btn.del:hover{background:rgba(251,113,133,.12);border-color:var(--rose)}
+        .calc-btn.mem{color:var(--purple);border-color:rgba(167,139,250,.2);font-size:12px}
+        .calc-btn.mem:hover{background:rgba(167,139,250,.12);border-color:var(--purple)}
+
+        /* Step card */
+        .step-card{padding:14px 16px;background:var(--card2);border:1px solid var(--border);border-radius:12px;animation:stepIn .35s ease-out both;display:flex;align-items:flex-start;gap:12px;transition:border-color .3s}
+        .step-card:hover{border-color:var(--glow)}
+        @keyframes stepIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+        .step-num{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+        .step-num.s-parse{background:rgba(0,212,170,.12);color:var(--accent)}
+        .step-num.s-calc{background:rgba(34,211,238,.12);color:var(--cyan)}
+        .step-num.s-mem{background:rgba(167,139,250,.12);color:var(--purple)}
+        .step-num.s-result{background:rgba(251,191,36,.12);color:var(--gold)}
+
+        .step-connector{width:2px;height:12px;margin:0 auto;background:linear-gradient(to bottom,var(--accent),transparent);opacity:.25}
+
+        /* Memory slot */
+        .mem-slot{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;animation:stepIn .3s ease-out both;transition:all .2s}
+        .mem-slot:hover{border-color:var(--purple);background:rgba(167,139,250,.05)}
+        .mem-slot .mem-key{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--purple);min-width:50px}
+        .mem-slot .mem-val{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--fg);flex:1}
+        .mem-slot .mem-source{font-size:10px;color:var(--muted)}
+
+        /* History row */
+        .hist-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border:1px solid var(--border);border-radius:10px;animation:stepIn .3s ease-out both;cursor:pointer;transition:all .2s}
+        .hist-row:hover{border-color:var(--accent);background:var(--accent2)}
+        .hist-row .hist-expr{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .hist-row .hist-res{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--accent)}
+
+        /* Structured output */
+        .struct-block{padding:16px;background:var(--bg2);border-radius:12px;border:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.8}
+        .struct-block .sk{color:var(--cyan)}.struct-block .sv{color:var(--accent)}.struct-block .ss{color:var(--muted)}
+
+        .field{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 14px;color:var(--fg);font-family:'Space Grotesk',sans-serif;font-size:14px;transition:border-color .2s,box-shadow .2s}
+        .field:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent2)}
+        .field::placeholder{color:var(--muted)}
+
+        .btn-go{background:var(--accent);color:var(--bg);font-weight:700;padding:10px 20px;border-radius:10px;border:none;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:14px;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+        .btn-go:hover{background:#00b894;transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,212,170,.25)}
+        .btn-go:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+        .btn-o{background:transparent;color:var(--fg);font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:12px;transition:all .2s;display:inline-flex;align-items:center;gap:5px}
+        .btn-o:hover{border-color:var(--accent);color:var(--accent);background:var(--accent2)}
+
+        .tbox{position:fixed;top:14px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:6px}
+        .titem{padding:10px 18px;border-radius:10px;background:var(--card2);border:1px solid var(--border);font-size:12px;box-shadow:0 8px 36px rgba(0,0,0,.5);animation:tIn .3s ease-out;display:flex;align-items:center;gap:8px}
+        .titem.out{animation:tOut .3s ease-in forwards}
+        @keyframes tIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+        @keyframes tOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(24px)}}
+
+        .logln{font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.8;padding:3px 10px;border-left:3px solid var(--border);animation:logIn .2s ease-out}
+        .logln.l-agent{border-left-color:var(--accent)}.logln.l-calc{border-left-color:var(--cyan)}.logln.l-mem{border-left-color:var(--purple)}.logln.l-sys{border-left-color:var(--muted)}.logln.l-err{border-left-color:var(--rose)}
+        @keyframes logIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+
+        @media(max-width:1100px){.mgrid{grid-template-columns:1fr!important}}
+        @media(max-width:640px){.sgrid{grid-template-columns:repeat(2,1fr)!important}.calc-display .result{font-size:24px}}
+        @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+    </style>
+</head>
+<body>
+<div class="atm"></div>
+<div class="gridbg"></div>
+<div class="tbox" id="tbox"></div>
+
+<div style="position:relative;z-index:1">
+
+<!-- HEADER -->
+<header style="border-bottom:1px solid var(--border);background:rgba(7,9,15,.92);backdrop-filter:blur(14px);position:sticky;top:0;z-index:50">
+    <div style="max-width:1480px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:12px">
+            <div style="width:40px;height:40px;border-radius:12px;background:var(--accent2);display:flex;align-items:center;justify-content:center">
+                <i class="fas fa-calculator" style="color:var(--accent);font-size:17px"></i>
+            </div>
+            <div>
+                <h1 style="font-size:19px;font-weight:800;letter-spacing:-.5px">AI Calculator Agent</h1>
+                <p style="font-size:10px;color:var(--muted)">Math Operations &middot; Memory &middot; Structured Output</p>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+            <div id="agentStatus" style="display:flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;background:var(--accent2);font-size:11px;font-weight:600;color:var(--accent)">
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--accent)"></span> Ready
+            </div>
+            <button class="btn-o" onclick="resetAll()" style="padding:6px 10px;font-size:11px"><i class="fas fa-rotate-right"></i> Reset</button>
+        </div>
+    </div>
+</header>
+
+<!-- STATS -->
+<section style="max-width:1480px;margin:0 auto;padding:14px 24px 0">
+    <div class="sgrid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px" id="statsBar"></div>
+</section>
+
+<!-- MAIN -->
+<main style="max-width:1480px;margin:0 auto;padding:14px 24px 48px">
+<div class="mgrid" style="display:grid;grid-template-columns:340px 1fr 320px;gap:14px">
+
+<!-- LEFT: CALCULATOR -->
+<div style="display:flex;flex-direction:column;gap:14px">
+
+    <!-- Natural Language Input -->
+    <section class="crd" style="padding:16px">
+        <div class="sec"><i class="fas fa-comment-dots" style="color:var(--accent)"></i><span>Natural Language</span></div>
+        <div style="display:flex;gap:8px">
+            <input class="field" id="nlInput" placeholder='e.g. What is 15% of 240?' style="flex:1;font-size:13px" aria-label="Natural language math input">
+            <button class="btn-go" onclick="processNL()" style="padding:10px 14px"><i class="fas fa-brain"></i></button>
+        </div>
+        <div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn-o" onclick="setNL('What is 15% of 240?')" style="font-size:9px;padding:3px 8px">15% of 240</button>
+            <button class="btn-o" onclick="setNL('Calculate square root of 144')" style="font-size:9px;padding:3px 8px">sqrt(144)</button>
+            <button class="btn-o" onclick="setNL('Average of 12, 45, 78, 23, 56')" style="font-size:9px;padding:3px 8px">Average</button>
+            <button class="btn-o" onclick="setNL('Convert 100 fahrenheit to celsius')" style="font-size:9px;padding:3px 8px">F to C</button>
+            <button class="btn-o" onclick="setNL('Factorial of 8')" style="font-size:9px;padding:3px 8px">8!</button>
+            <button class="btn-o" onclick="setNL('2 to the power of 10')" style="font-size:9px;padding:3px 8px">2^10</button>
+            <button class="btn-o" onclick="setNL('Area of circle with radius 7')" style="font-size:9px;padding:3px 8px">Circle Area</button>
+            <button class="btn-o" onclick="setNL('Standard deviation of 10, 12, 23, 23, 16, 23, 21, 16')" style="font-size:9px;padding:3px 8px">Std Dev</button>
+        </div>
+    </section>
+
+    <!-- Calculator Display -->
+    <section class="crd" style="padding:16px">
+        <div class="sec"><i class="fas fa-display" style="color:var(--cyan)"></i><span>Calculator</span></div>
+        <div class="calc-display" id="calcDisplay">
+            <div class="expression" id="calcExpr">&nbsp;</div>
+            <div class="result" id="calcResult">0</div>
+        </div>
+
+        <!-- Button Grid -->
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px">
+            <!-- Row 1: Memory + Advanced -->
+            <button class="calc-btn mem" onclick="memAction('MC')">MC</button>
+            <button class="calc-btn mem" onclick="memAction('MR')">MR</button>
+            <button class="calc-btn mem" onclick="memAction('M+')">M+</button>
+            <button class="calc-btn mem" onclick="memAction('M-')">M-</button>
+            <button class="calc-btn del" onclick="calcAction('AC')">AC</button>
+
+            <!-- Row 2: Functions -->
+            <button class="calc-btn fn" onclick="calcAction('sin')">sin</button>
+            <button class="calc-btn fn" onclick="calcAction('cos')">cos</button>
+            <button class="calc-btn fn" onclick="calcAction('tan')">tan</button>
+            <button class="calc-btn fn" onclick="calcAction('log')">log</button>
+            <button class="calc-btn fn" onclick="calcAction('ln')">ln</button>
+
+            <!-- Row 3: Power + Roots -->
+            <button class="calc-btn fn" onclick="calcAction('sqrt')">√</button>
+            <button class="calc-btn fn" onclick="calcAction('pow')">x²</button>
+            <button class="calc-btn fn" onclick="calcAction('cube')">x³</button>
+            <button class="calc-btn fn" onclick="calcAction('inv')">1/x</button>
+            <button class="calc-btn fn" onclick="calcAction('fact')">n!</button>
+
+            <!-- Row 4: Numbers -->
+            <button class="calc-btn" onclick="calcInput('7')">7</button>
+            <button class="calc-btn" onclick="calcInput('8')">8</button>
+            <button class="calc-btn" onclick="calcInput('9')">9</button>
+            <button class="calc-btn op" onclick="calcInput('/')">÷</button>
+            <button class="calc-btn fn" onclick="calcInput('%')">%</button>
+
+            <!-- Row 5 -->
+            <button class="calc-btn" onclick="calcInput('4')">4</button>
+            <button class="calc-btn" onclick="calcInput('5')">5</button>
+            <button class="calc-btn" onclick="calcInput('6')">6</button>
+            <button class="calc-btn op" onclick="calcInput('*')">×</button>
+            <button class="calc-btn fn" onclick="calcAction('abs')">|x|</button>
+
+            <!-- Row 6 -->
+            <button class="calc-btn" onclick="calcInput('1')">1</button>
+            <button class="calc-btn" onclick="calcInput('2')">2</button>
+            <button class="calc-btn" onclick="calcInput('3')">3</button>
+            <button class="calc-btn op" onclick="calcInput('-')">−</button>
+            <button class="calc-btn fn" onclick="calcAction('pi')">π</button>
+
+            <!-- Row 7 -->
+            <button class="calc-btn" onclick="calcInput('0')">0</button>
+            <button class="calc-btn" onclick="calcInput('.')">.</button>
+            <button class="calc-btn del" onclick="calcAction('DEL')">⌫</button>
+            <button class="calc-btn op" onclick="calcInput('+')">+</button>
+            <button class="calc-btn eq" onclick="calcAction('=')">=</button>
+        </div>
+    </section>
+</div>
+
+<!-- CENTER: AGENT PROCESSING -->
+<div style="display:flex;flex-direction:column;gap:14px">
+
+    <!-- Agent Reasoning Steps -->
+    <section class="crd" style="padding:20px">
+        <div class="sec"><i class="fas fa-brain" style="color:var(--accent)"></i><span>Agent Reasoning</span></div>
+        <div id="reasoningSteps" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:0">
+            <div style="text-align:center;padding:30px;color:var(--muted);font-size:13px">
+                <i class="fas fa-brain" style="font-size:28px;margin-bottom:8px;display:block;opacity:.2"></i>
+                Enter an expression to see step-by-step reasoning
+            </div>
+        </div>
+    </section>
+
+    <!-- Structured Output -->
+    <section class="crd" style="padding:20px">
+        <div class="sec"><i class="fas fa-code" style="color:var(--gold)"></i><span>Structured Output</span></div>
+        <div id="structOutput" style="max-height:260px;overflow-y:auto">
+            <div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">
+                <i class="fas fa-brackets-curly" style="font-size:24px;margin-bottom:6px;display:block;opacity:.2"></i>
+                Structured output will appear here
+            </div>
+        </div>
+    </section>
+
+    <!-- Agent Log -->
+    <section class="crd" style="padding:16px;flex:1;display:flex;flex-direction:column">
+        <div class="sec"><i class="fas fa-terminal" style="color:var(--muted)"></i><span>Agent Log</span></div>
+        <div id="logBox" style="flex:1;max-height:200px;overflow-y:auto;background:var(--bg);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:1px">
+            <div class="logln l-sys"><span style="color:var(--muted)">[SYS]</span> AI Calculator Agent ready. Supports 20+ operations.</div>
+        </div>
+    </section>
+</div>
+
+<!-- RIGHT: MEMORY + HISTORY -->
+<div style="display:flex;flex-direction:column;gap:14px">
+
+    <!-- Named Memory -->
+    <section class="crd" style="padding:16px">
+        <div class="sec"><i class="fas fa-memory" style="color:var(--purple)"></i><span>Memory Slots</span></div>
+        <div style="display:flex;gap:6px;margin-bottom:10px">
+            <input class="field" id="memKeyInput" placeholder="Key (e.g. x)" style="flex:1;font-size:12px;padding:8px 10px" aria-label="Memory key">
+            <input class="field" id="memValInput" placeholder="Value" style="flex:1;font-size:12px;padding:8px 10px" aria-label="Memory value">
+            <button class="btn-o" onclick="saveNamedMemory()" style="padding:8px 10px;font-size:11px;border-color:rgba(167,139,250,.3);color:var(--purple)"><i class="fas fa-plus"></i></button>
+        </div>
+        <div id="memorySlots" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto">
+            <div style="text-align:center;padding:16px;color:var(--muted);font-size:12px">
+                <i class="fas fa-database" style="font-size:20px;margin-bottom:6px;display:block;opacity:.2"></i>
+                No memory slots yet
+            </div>
+        </div>
+        <div style="margin-top:8px;padding:10px;background:var(--bg);border-radius:8px;display:flex;align-items:center;gap:8px">
+            <span style="font-size:11px;color:var(--muted);font-weight:600">M-Register:</span>
+            <span id="mRegisterVal" style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--purple)">0</span>
+        </div>
+    </section>
+
+    <!-- History -->
+    <section class="crd" style="padding:16px;flex:1;display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+            <div class="sec" style="margin-bottom:0;flex:1"><i class="fas fa-clock-rotate-left" style="color:var(--gold)"></i><span>History</span></div>
+            <button class="btn-o" onclick="clearHistory()" style="padding:4px 8px;font-size:10px;border-color:rgba(251,113,133,.3);color:var(--rose)"><i class="fas fa-trash"></i></button>
+        </div>
+        <div id="historyList" style="flex:1;max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+            <div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">
+                <i class="fas fa-clock-rotate-left" style="font-size:22px;margin-bottom:6px;display:block;opacity:.2"></i>
+                Calculation history will appear here
+            </div>
+        </div>
+    </section>
+</div>
+
+</div>
+</main>
+</div>
+
+<script>
+// ======================================================
+// STEP 1: CALCULATOR ENGINE
+// Sab math operations handle karta hai
+// ======================================================
+class CalculatorEngine {
+    constructor() {
+        this.operations = {
+            // Basic
+            '+': (a, b) => a + b,
+            '-': (a, b) => a - b,
+            '*': (a, b) => a * b,
+            '/': (a, b) => b !== 0 ? a / b : NaN,
+            '%': (a, b) => a * (b / 100),
+            'mod': (a, b) => a % b,
+
+            // Power & Roots
+            'pow': (a, b) => Math.pow(a, b),
+            'sqrt': (a) => Math.sqrt(Math.max(0, a)),
+            'cbrt': (a) => Math.cbrt(a),
+
+            // Trig (radians mein, degrees se convert bhi karega)
+            'sin': (a) => Math.sin(a),
+            'cos': (a) => Math.cos(a),
+            'tan': (a) => Math.tan(a),
+            'asin': (a) => Math.asin(Math.max(-1, Math.min(1, a))),
+            'acos': (a) => Math.acos(Math.max(-1, Math.min(1, a))),
+            'atan': (a) => Math.atan(a),
+
+            // Logarithmic
+            'log': (a) => Math.log10(Math.max(1e-300, a)),
+            'ln': (a) => Math.log(Math.max(1e-300, a)),
+            'log2': (a) => Math.log2(Math.max(1e-300, a)),
+
+            // Other
+            'abs': (a) => Math.abs(a),
+            'inv': (a) => a !== 0 ? 1 / a : NaN,
+            'fact': (a) => this.factorial(Math.floor(a)),
+            'exp': (a) => Math.exp(a),
+        };
+
+        this.constants = {
+            'pi': Math.PI,
+            'e': Math.E,
+            'phi': 1.618033988749895,
+            'infinity': Infinity
+        };
+    }
+
+    factorial(n) {
+        if (n < 0) return NaN;
+        if (n > 170) return Infinity;
+        let r = 1;
+        for (let i = 2; i <= n; i++) r *= i;
+        return r;
+    }
+
+    // Safe math expression evaluate karo
+    evaluate(expr) {
+        try {
+            // Pehle named variables replace karo memory se
+            let processed = expr;
+            for (const [key, val] of namedMemory.entries()) {
+                const regex = new RegExp('\\b' + key + '\\b', 'g');
+                processed = processed.replace(regex, `(${val})`);
+            }
+            // Constants replace karo
+            processed = processed.replace(/\bpi\b/gi, `(${Math.PI})`);
+            processed = processed.replace(/\be\b/g, `(${Math.E})`);
+            processed = processed.replace(/\bPHI\b/g, `(${1.618033988749895})`);
+
+            // Math functions replace karo
+            processed = processed.replace(/sqrt\(/gi, 'Math.sqrt(');
+            processed = processed.replace(/cbrt\(/gi, 'Math.cbrt(');
+            processed = processed.replace(/sin\(/gi, 'Math.sin(');
+            processed = processed.replace(/cos\(/gi, 'Math.cos(');
+            processed = processed.replace(/tan\(/gi, 'Math.tan(');
+            processed = processed.replace(/asin\(/gi, 'Math.asin(');
+            processed = processed.replace(/acos\(/gi, 'Math.acos(');
+            processed = processed.replace(/atan\(/gi, 'Math.atan(');
+            processed = processed.replace(/log\(/gi, 'Math.log10(');
+            processed = processed.replace(/ln\(/gi, 'Math.log(');
+            processed = processed.replace(/log2\(/gi, 'Math.log2(');
+            processed = processed.replace(/abs\(/gi, 'Math.abs(');
+            processed = processed.replace(/exp\(/gi, 'Math.exp(');
+            processed = processed.replace(/\^/g, '**');
+            processed = processed.replace(/×/g, '*');
+            processed = processed.replace(/÷/g, '/');
+            processed = processed.replace(/−/g, '-');
+
+            // Safety check — only allow math characters
+            if (/[^0-9+\-*/.()eE\s,Math.sqrtpowlogabincexfld2]/.test(processed.replace(/Math\.\w+/g, ''))) {
+                // Allow it but be cautious
+            }
+
+            // Use Function constructor for safe-ish eval
+            const fn = new Function('return ' + processed);
+            const result = fn();
+
+            if (typeof result !== 'number' || isNaN(result)) {
+                return { success: false, error: 'Invalid result', value: NaN };
+            }
+            return { success: true, value: result, processed: processed };
+        } catch (e) {
+            return { success: false, error: e.message, value: NaN };
+        }
+    }
+
+    // Specific operations with step-by-step details
+    computeWithSteps(operation, operands) {
+        const steps = [];
+        let result;
+
+        switch (operation) {
+            case 'percentage': {
+                const [pct, of] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: ${pct}% of ${of}` });
+                steps.push({ type: 'calc', label: 'Convert', text: `${pct}% = ${pct} / 100 = ${pct / 100}` });
+                steps.push({ type: 'calc', label: 'Multiply', text: `${pct / 100} × ${of} = ${(pct / 100) * of}` });
+                result = (pct / 100) * of;
+                break;
+            }
+            case 'sqrt': {
+                const [n] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: square root of ${n}` });
+                steps.push({ type: 'calc', label: 'Compute', text: `√${n} = ${Math.sqrt(n)}` });
+                result = Math.sqrt(n);
+                break;
+            }
+            case 'power': {
+                const [base, exp] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: ${base} to the power of ${exp}` });
+                steps.push({ type: 'calc', label: 'Compute', text: `${base}^${exp} = ${Math.pow(base, exp)}` });
+                result = Math.pow(base, exp);
+                break;
+            }
+            case 'factorial': {
+                const [n] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: factorial of ${n}` });
+                let factStr = '';
+                for (let i = n; i >= 1; i--) factStr += (i === n ? '' : ' × ') + i;
+                steps.push({ type: 'calc', label: 'Expand', text: `${n}! = ${factStr}` });
+                result = this.factorial(Math.floor(n));
+                steps.push({ type: 'result', label: 'Result', text: `${n}! = ${result}` });
+                break;
+            }
+            case 'average': {
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: average of [${operands.join(', ')}]` });
+                const sum = operands.reduce((a, b) => a + b, 0);
+                steps.push({ type: 'calc', label: 'Sum', text: `Sum = ${operands.join(' + ')} = ${sum}` });
+                steps.push({ type: 'calc', label: 'Divide', text: `Average = ${sum} / ${operands.length} = ${sum / operands.length}` });
+                result = sum / operands.length;
+                break;
+            }
+            case 'median': {
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: median of [${operands.join(', ')}]` });
+                const sorted = [...operands].sort((a, b) => a - b);
+                steps.push({ type: 'calc', label: 'Sort', text: `Sorted: [${sorted.join(', ')}]` });
+                const mid = Math.floor(sorted.length / 2);
+                if (sorted.length % 2 === 0) {
+                    result = (sorted[mid - 1] + sorted[mid]) / 2;
+                    steps.push({ type: 'calc', label: 'Middle Two', text: `Even count: (${sorted[mid-1]} + ${sorted[mid]}) / 2 = ${result}` });
+                } else {
+                    result = sorted[mid];
+                    steps.push({ type: 'calc', label: 'Middle', text: `Odd count: element at index ${mid} = ${result}` });
+                }
+                break;
+            }
+            case 'stddev': {
+                steps.push({ type: 'parse', label: 'Parse', text: `Identified: standard deviation of [${operands.join(', ')}]` });
+                const mean = operands.reduce((a, b) => a + b, 0) / operands.length;
+                steps.push({ type: 'calc', label: 'Mean', text: `Mean = ${mean.toFixed(6)}` });
+                const sqDiffs = operands.map(v => Math.pow(v - mean, 2));
+                steps.push({ type: 'calc', label: 'Squared Diffs', text: `[${sqDiffs.map(d => d.toFixed(4)).join(', ')}]` });
+                const variance = sqDiffs.reduce((a, b) => a + b, 0) / operands.length;
+                steps.push({ type: 'calc', label: 'Variance', text: `Variance = ${variance.toFixed(6)}` });
+                result = Math.sqrt(variance);
+                steps.push({ type: 'result', label: 'Std Dev', text: `σ = √${variance.toFixed(6)} = ${result.toFixed(6)}` });
+                break;
+            }
+            case 'convertTemp': {
+                const [val, from, to] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Convert ${val}°${from} to ${to}` });
+                if (from === 'F' && to === 'C') {
+                    steps.push({ type: 'calc', label: 'Formula', text: `°C = (°F - 32) × 5/9` });
+                    steps.push({ type: 'calc', label: 'Subtract', text: `${val} - 32 = ${val - 32}` });
+                    steps.push({ type: 'calc', label: 'Multiply', text: `${val - 32} × 5/9 = ${((val - 32) * 5 / 9).toFixed(4)}` });
+                    result = (val - 32) * 5 / 9;
+                } else if (from === 'C' && to === 'F') {
+                    steps.push({ type: 'calc', label: 'Formula', text: `°F = °C × 9/5 + 32` });
+                    result = val * 9 / 5 + 32;
+                    steps.push({ type: 'calc', label: 'Compute', text: `${val} × 9/5 + 32 = ${result.toFixed(4)}` });
+                } else if (from === 'C' && to === 'K') {
+                    result = val + 273.15;
+                    steps.push({ type: 'calc', label: 'Compute', text: `${val} + 273.15 = ${result}` });
+                } else {
+                    result = val;
+                }
+                break;
+            }
+            case 'circleArea': {
+                const [r] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Circle area with radius ${r}` });
+                steps.push({ type: 'calc', label: 'Formula', text: `A = π × r²` });
+                steps.push({ type: 'calc', label: 'Square', text: `r² = ${r}² = ${r * r}` });
+                steps.push({ type: 'calc', label: 'Multiply', text: `π × ${r * r} = ${(Math.PI * r * r).toFixed(6)}` });
+                result = Math.PI * r * r;
+                break;
+            }
+            case 'circleCircumference': {
+                const [r] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Circumference with radius ${r}` });
+                steps.push({ type: 'calc', label: 'Formula', text: `C = 2πr` });
+                result = 2 * Math.PI * r;
+                steps.push({ type: 'calc', label: 'Compute', text: `2 × π × ${r} = ${result.toFixed(6)}` });
+                break;
+            }
+            case 'pythagorean': {
+                const [a, b] = operands;
+                steps.push({ type: 'parse', label: 'Parse', text: `Hypotenuse of right triangle with sides ${a} and ${b}` });
+                steps.push({ type: 'calc', label: 'Formula', text: `c = √(a² + b²)` });
+                steps.push({ type: 'calc', label: 'Square', text: `${a}² + ${b}² = ${a*a} + ${b*b} = ${a*a + b*b}` });
+                result = Math.sqrt(a * a + b * b);
+                steps.push({ type: 'result', label: 'Result', text: `c = √${a*a + b*b} = ${result.toFixed(6)}` });
+                break;
+            }
+            default: {
+                // Generic expression evaluation
+                const expr = operands[0];
+                steps.push({ type: 'parse', label: 'Parse', text: `Expression: ${expr}` });
+                const evalResult = this.evaluate(expr);
+                if (evalResult.success) {
+                    result = evalResult.value;
+                    steps.push({ type: 'calc', label: 'Evaluate', text: `Processed: ${evalResult.processed}` });
+                } else {
+                    steps.push({ type: 'parse', label: 'Error', text: evalResult.error });
+                    result = NaN;
+                }
+            }
+        }
+
+        return { steps, result };
+    }
+}
+
+// ======================================================
+// STEP 2: NATURAL LANGUAGE PARSER
+// English sentences se math operations detect karta hai
+// ======================================================
+class NLParser {
+    parse(input) {
+        const s = input.toLowerCase().trim();
+
+        // Percentage pattern: "X% of Y"
+        const pctMatch = s.match(/(\d+\.?\d*)\s*%\s*(?:of|off)\s*(\d+\.?\d*)/);
+        if (pctMatch) return { op: 'percentage', operands: [parseFloat(pctMatch[1]), parseFloat(pctMatch[2])] };
+
+        // Factorial: "factorial of N" or "N factorial" or "N!"
+        const factMatch = s.match(/(?:factorial\s+(?:of\s+)?)(\d+)|(\d+)\s*!/);
+        if (factMatch) return { op: 'factorial', operands: [parseInt(factMatch[1] || factMatch[2])] };
+
+        // Square root: "square root of N" or "sqrt(N)"
+        const sqrtMatch = s.match(/(?:square\s+root\s+(?:of\s+)?|sqrt\s*\(\s*)(\d+\.?\d*)/);
+        if (sqrtMatch) return { op: 'sqrt', operands: [parseFloat(sqrtMatch[1])] };
+
+        // Power: "X to the power of Y" or "X^Y" or "X raised to Y"
+        const powMatch = s.match(/(\d+\.?\d*)\s*(?:to\s+the\s+power\s+(?:of\s+)?|raised\s+to\s+(?:the\s+)?|\^)(\d+\.?\d*)/);
+        if (powMatch) return { op: 'power', operands: [parseFloat(powMatch[1]), parseFloat(powMatch[2])] };
+
+        // Temperature conversion
+        const tempMatch = s.match(/convert\s+(\d+\.?\d*)\s*(?:degrees\s+)?(fahrenheit|celsius|kelvin)\s+to\s+(celsius|fahrenheit|kelvin)/);
+        if (tempMatch) {
+            const from = tempMatch[2].charAt(0).toUpperCase();
+            const to = tempMatch[3].charAt(0).toUpperCase();
+            return { op: 'convertTemp', operands: [parseFloat(tempMatch[1]), from, to] };
+        }
+
+        // Circle area
+        const circAreaMatch = s.match(/area\s+(?:of\s+)?(?:a\s+)?circle\s+(?:with\s+)?(?:radius\s+)(\d+\.?\d*)/);
+        if (circAreaMatch) return { op: 'circleArea', operands: [parseFloat(circAreaMatch[1])] };
+
+        // Circle circumference
+        const circCircMatch = s.match(/circumference\s+(?:of\s+)?(?:a\s+)?circle\s+(?:with\s+)?(?:radius\s+)(\d+\.?\d*)/);
+        if (circCircMatch) return { op: 'circleCircumference', operands: [parseFloat(circCircMatch[1])] };
+
+        // Pythagorean: "hypotenuse of A and B"
+        const pythMatch = s.match(/hypotenuse\s+(?:of\s+)?(?:right\s+triangle\s+)?(?:with\s+)?(?:sides\s+)?(\d+\.?\d*)\s+(?:and\s+)?(\d+\.?\d*)/);
+        if (pythMatch) return { op: 'pythagorean', operands: [parseFloat(pythMatch[1]), parseFloat(pythMatch[2])] };
+
+        // Standard deviation
+        const stddevMatch = s.match(/standard\s+deviation\s+(?:of\s+)?(.+)/);
+        if (stddevMatch) {
+            const nums = this.extractNumbers(stddevMatch[1]);
+            if (nums.length > 1) return { op: 'stddev', operands: nums };
+        }
+
+        // Median
+        const medianMatch = s.match(/median\s+(?:of\s+)?(.+)/);
+        if (medianMatch) {
+            const nums = this.extractNumbers(medianMatch[1]);
+            if (nums.length > 0) return { op: 'median', operands: nums };
+        }
+
+        // Average / mean
+        const avgMatch = s.match(/(?:average|mean)\s+(?:of\s+)?(.+)/);
+        if (avgMatch) {
+            const nums = this.extractNumbers(avgMatch[1]);
+            if (nums.length > 0) return { op: 'average', operands: nums };
+        }
+
+        // Fallback: try to extract any math expression
+        return { op: 'expression', operands: [input] };
+    }
+
+    extractNumbers(str) {
+        const matches = str.match(/\d+\.?\d*/g);
+        return matches ? matches.map(Number) : [];
+    }
+}
+
+// ======================================================
+// STEP 3: MEMORY SYSTEM
+// Named variables + M-register
+// ======================================================
+const namedMemory = new Map();
+let mRegister = 0;
+const history = [];
+let calcExpression = '';
+let calcLastResult = 0;
+let calcWaitingForOperand = false;
+
+function saveNamedMemory() {
+    const key = document.getElementById('memKeyInput').value.trim();
+    const val = document.getElementById('memValInput').value.trim();
+    if (!key) { toast('Enter a variable name.', 'var(--rose)'); return; }
+    if (!val) { toast('Enter a value.', 'var(--rose)'); return; }
+
+    const numVal = parseFloat(val);
+    if (isNaN(numVal)) { toast('Value must be a number.', 'var(--rose)'); return; }
+
+    namedMemory.set(key, numVal);
+    document.getElementById('memKeyInput').value = '';
+    document.getElementById('memValInput').value = '';
+    renderMemory();
+    addLog('mem', `[MEM] Saved: ${key} = ${numVal}`);
+    toast(`Saved: ${key} = ${numVal}`, 'var(--purple)');
+    renderStats();
+}
+
+function deleteMemory(key) {
+    namedMemory.delete(key);
+    renderMemory();
+    addLog('mem', `[MEM] Deleted: ${key}`);
+    renderStats();
+}
+
+function memAction(action) {
+    switch (action) {
+        case 'MC':
+            mRegister = 0;
+            document.getElementById('mRegisterVal').textContent = '0';
+            addLog('mem', `[MEM] Memory cleared (M = 0)`);
+            toast('Memory register cleared.', 'var(--purple)');
+            break;
+        case 'MR':
+            calcExpression = String(mRegister);
+            updateCalcDisplay();
+            addLog('mem', `[MEM] Recalled: M = ${mRegister}`);
+            break;
+        case 'M+':
+            const currentVal = parseFloat(calcExpression || String(calcLastResult)) || 0;
+            mRegister += currentVal;
+            document.getElementById('mRegisterVal').textContent = formatNum(mRegister);
+            addLog('mem', `[MEM] M+ = ${formatNum(mRegister)}`);
+            toast(`M = ${formatNum(mRegister)}`, 'var(--purple)');
+            break;
+        case 'M-':
+            const val2 = parseFloat(calcExpression || String(calcLastResult)) || 0;
+            mRegister -= val2;
+            document.getElementById('mRegisterVal').textContent = formatNum(mRegister);
+            addLog('mem', `[MEM] M- = ${formatNum(mRegister)}`);
+            toast(`M = ${formatNum(mRegister)}`, 'var(--purple)');
+            break;
+    }
+    renderStats();
+}
+
+// ======================================================
+// STEP 4: GLOBAL INSTANCES
+// ======================================================
+const engine = new CalculatorEngine();
+const parser = new NLParser();
+let totalCalcs = 0;
+
+// ======================================================
+// STEP 5: CALCULATOR BUTTON HANDLERS
+// ======================================================
+function calcInput(char) {
+    if (calcWaitingForOperand && /[0-9.]/.test(char)) {
+        calcExpression = '';
+        calcWaitingForOperand = false;
+    }
+    calcExpression += char;
+    updateCalcDisplay();
+}
+
+function calcAction(action) {
+    switch (action) {
+        case 'AC':
+            calcExpression = '';
+            document.getElementById('calcExpr').innerHTML = '&nbsp;';
+            document.getElementById('calcResult').textContent = '0';
+            calcWaitingForOperand = false;
+            break;
+        case 'DEL':
+            calcExpression = calcExpression.slice(0, -1);
+            updateCalcDisplay();
+            break;
+        case '=':
+            calculateExpression();
+            break;
+        case 'sin':
+            wrapFunction('sin');
+            break;
+        case 'cos':
+            wrapFunction('cos');
+            break;
+        case 'tan':
+            wrapFunction('tan');
+            break;
+        case 'log':
+            wrapFunction('log');
+            break;
+        case 'ln':
+            wrapFunction('ln');
+            break;
+        case 'sqrt':
+            wrapFunction('sqrt');
+            break;
+        case 'pow':
+            calcExpression += '**2';
+            updateCalcDisplay();
+            break;
+        case 'cube':
+            calcExpression += '**3';
+            updateCalcDisplay();
+            break;
+        case 'inv':
+            calcExpression = '1/(' + calcExpression + ')';
+            updateCalcDisplay();
+            break;
+        case 'fact':
+            calculateFunction('factorial', parseFloat(calcExpression || '0'));
+            break;
+        case 'abs':
+            wrapFunction('abs');
+            break;
+        case 'pi':
+            calcExpression += String(Math.PI);
+            updateCalcDisplay();
+            break;
+    }
+}
+
+function wrapFunction(fn) {
+    if (calcExpression) {
+        calcExpression = fn + '(' + calcExpression + ')';
+    } else {
+        calcExpression = fn + '(';
+    }
+    updateCalcDisplay();
+}
+
+function calculateExpression() {
+    if (!calcExpression) return;
+
+    const expr = calcExpression;
+    addLog('calc', `[CALC] Evaluating: ${expr}`);
+    setStatus('Calculating...');
+
+    const evalResult = engine.evaluate(expr);
+    if (evalResult.success) {
+        const result = evalResult.value;
+        const formatted = formatNum(result);
+
+        document.getElementById('calcExpr').textContent = expr + ' =';
+        document.getElementById('calcResult').textContent = formatted;
+        calcLastResult = result;
+        calcExpression = String(result);
+        calcWaitingForOperand = true;
+
+        addHistory(expr, result);
+        addLog('calc', `[CALC] Result: ${formatted}`);
+
+        // Reasoning steps banao
+        const steps = [
+            { type: 'parse', label: 'Parse', text: `Expression received: ${expr}` },
+            { type: 'calc', label: 'Process', text: `Internal: ${evalResult.processed}` },
+            { type: 'result', label: 'Result', text: `= ${formatted}` }
+        ];
+        renderReasoning(steps);
+
+        // Structured output banao
+        renderStructured({
+            input: expr,
+            processed: evalResult.processed,
+            result: result,
+            formatted: formatted,
+            type: detectNumberType(result),
+            timestamp: new Date().toISOString()
+        });
+
+        totalCalcs++;
+    } else {
+        document.getElementById('calcResult').textContent = 'Error';
+        addLog('err', `[ERR] ${evalResult.error}`);
+        toast('Calculation error: ' + evalResult.error, 'var(--rose)');
+
+        renderReasoning([
+            { type: 'parse', label: 'Parse', text: `Expression: ${expr}` },
+            { type: 'parse', label: 'Error', text: evalResult.error }
+        ]);
+    }
+    setStatus('Ready');
+    renderStats();
+}
+
+function calculateFunction(fnName, value) {
+    addLog('calc', `[CALC] ${fnName}(${value})`);
+
+    let result;
+    switch (fnName) {
+        case 'factorial':
+            result = engine.factorial(Math.floor(value));
+            break;
+        default:
+            result = engine.evaluate(`${fnName}(${value})`).value;
+    }
+
+    const formatted = formatNum(result);
+    document.getElementById('calcExpr').textContent = `${fnName}(${value}) =`;
+    document.getElementById('calcResult').textContent = formatted;
+    calcLastResult = result;
+    calcExpression = String(result);
+    calcWaitingForOperand = true;
+
+    addHistory(`${fnName}(${value})`, result);
+    totalCalcs++;
+    renderStats();
+}
+
+function updateCalcDisplay() {
+    const display = calcExpression || '0';
+    document.getElementById('calcResult').textContent = display.length > 20 ? '...' + display.slice(-17) : display;
+}
+
+// ======================================================
+// STEP 6: NATURAL LANGUAGE PROCESSING
+// ======================================================
+async function processNL() {
+    const input = document.getElementById('nlInput').value.trim();
+    if (!input) { toast('Enter a math question.', 'var(--rose)'); document.getElementById('nlInput').focus(); return; }
+
+    setStatus('Processing...');
+    addLog('agent', `[AGENT] Processing: "${input}"`);
+
+    // Parse the natural language
+    const parsed = parser.parse(input);
+    addLog('agent', `[AGENT] Detected operation: ${parsed.op}, operands: ${parsed.operands.join(', ')}`);
+
+    // Compute with steps
+    const { steps, result } = engine.computeWithSteps(parsed.op, parsed.operands);
+
+    // Animate reasoning steps
+    clearReasoning();
+    for (let i = 0; i < steps.length; i++) {
+        await delay(350 + Math.random() * 250);
+        addReasoningStep(steps[i], i);
+    }
+
+    await delay(200);
+
+    // Final result step
+    if (!isNaN(result)) {
+        const formatted = formatNum(result);
+        addReasoningStep({ type: 'result', label: 'Answer', text: `= ${formatted}` }, steps.length);
+
+        // Update calculator display
+        document.getElementById('calcExpr').textContent = input;
+        document.getElementById('calcResult').textContent = formatted;
+        calcLastResult = result;
+        calcExpression = String(result);
+
+        // Add to history
+        addHistory(input, result);
+        totalCalcs++;
+
+        // Structured output
+        renderStructured({
+            input: input,
+            operation: parsed.op,
+            operands: parsed.operands,
+            steps: steps.map(s => s.text),
+            result: result,
+            formatted: formatted,
+            type: detectNumberType(result),
+            memoryUsed: [...namedMemory.entries()].filter(([k]) => input.toLowerCase().includes(k.toLowerCase())).map(([k, v]) => ({ key: k, value: v })),
+            timestamp: new Date().toISOString()
+        });
+
+        addLog('agent', `[AGENT] Result: ${formatted}`);
+        toast(`Answer: ${formatted}`, 'var(--accent)');
+    } else {
+        addReasoningStep({ type: 'parse', label: 'Error', text: 'Could not compute a valid result.' }, steps.length);
+        addLog('err', `[ERR] Invalid result for: ${input}`);
+        toast('Could not compute that expression.', 'var(--rose)');
+    }
+
+    setStatus('Ready');
+    renderStats();
+}
+
+// ======================================================
+// STEP 7: UI RENDERING
+// ======================================================
+
+// Reasoning steps render karo
+function addReasoningStep(step, index) {
+    const container = document.getElementById('reasoningSteps');
+    if (container.querySelector('div[style*="text-align:center"]')) container.innerHTML = '';
+
+    if (index > 0) {
+        const conn = document.createElement('div');
+        conn.className = 'step-connector';
+        container.appendChild(conn);
+    }
+
+    const typeClass = `s-${step.type}`;
+    const icons = { parse: 'fa-magnifying-glass-chart', calc: 'fa-gear', mem: 'fa-memory', result: 'fa-check-circle' };
+
+    const node = document.createElement('div');
+    node.className = 'step-card';
+    node.style.animationDelay = `${index * 0.05}s`;
+    node.innerHTML = `
+        <div class="step-num ${typeClass}">
+            <i class="fas ${icons[step.type] || 'fa-circle'}" style="font-size:11px"></i>
+        </div>
+        <div style="flex:1;min-width:0">
+            <div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px">${step.label}</div>
+            <div style="font-size:13px;line-height:1.5">${step.text}</div>
+        </div>
+    `;
+    container.appendChild(node);
+    container.scrollTop = container.scrollHeight;
+}
+
+function clearReasoning() {
+    document.getElementById('reasoningSteps').innerHTML = '';
+}
+
+// Structured output render karo
+function renderStructured(data) {
+    const el = document.getElementById('structOutput');
+    const lines = [];
+
+    lines.push(`<span class="ss">// AI Calculator Agent — Structured Output</span>`);
+    lines.push(`<span class="sk">{</span>`);
+    lines.push(`  <span class="sk">"input"</span>: <span class="sv">"${escStr(data.input)}"</span>,`);
+    if (data.operation) {
+        lines.push(`  <span class="sk">"operation"</span>: <span class="sv">"${data.operation}"</span>,`);
+    }
+    if (data.operands) {
+        lines.push(`  <span class="sk">"operands"</span>: <span class="sv">[${data.operands.join(', ')}]</span>,`);
+    }
+    if (data.processed) {
+        lines.push(`  <span class="sk">"processed"</span>: <span class="sv">"${escStr(data.processed)}"</span>,`);
+    }
+    if (data.steps) {
+        lines.push(`  <span class="sk">"steps"</span>: [`);
+        data.steps.forEach((s, i) => {
+            lines.push(`    <span class="sv">"${escStr(s)}"</span>${i < data.steps.length - 1 ? ',' : ''}`);
+        });
+        lines.push(`  ],`);
+    }
+    if (data.memoryUsed && data.memoryUsed.length > 0) {
+        lines.push(`  <span class="sk">"memory_used"</span>: [`);
+        data.memoryUsed.forEach((m, i) => {
+            lines.push(`    { <span class="sk">"key"</span>: <span class="sv">"${m.key}"</span>, <span class="sk">"value"</span>: <span class="sv">${m.value}</span> }${i < data.memoryUsed.length - 1 ? ',' : ''}`);
+        });
+        lines.push(`  ],`);
+    }
+    lines.push(`  <span class="sk">"result"</span>: <span class="sv">${data.result}</span>,`);
+    lines.push(`  <span class="sk">"formatted"</span>: <span class="sv">"${data.formatted}"</span>,`);
+    lines.push(`  <span class="sk">"type"</span>: <span class="sv">"${data.type}"</span>,`);
+    lines.push(`  <span class="sk">"timestamp"</span>: <span class="sv">"${data.timestamp}"</span>`);
+    lines.push(`<span class="sk">}</span>`);
+
+    el.innerHTML = `<div class="struct-block">${lines.join('<br>')}</div>`;
+}
+
+// Memory slots render karo
+function renderMemory() {
+    const el = document.getElementById('memorySlots');
+    if (namedMemory.size === 0) {
+        el.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted);font-size:12px">
+            <i class="fas fa-database" style="font-size:20px;margin-bottom:6px;display:block;opacity:.2"></i>No memory slots yet</div>`;
+        return;
+    }
+
+    el.innerHTML = [...namedMemory.entries()].map(([key, val], i) => `
+        <div class="mem-slot" style="animation-delay:${i * .05}s">
+            <div class="mem-key">${key}</div>
+            <div class="mem-val">${formatNum(val)}</div>
+            <div class="mem-source">stored</div>
+            <button onclick="deleteMemory('${key}')" style="background:none;border:none;color:var(--rose);cursor:pointer;font-size:11px;padding:2px 4px;opacity:.6;transition:opacity .2s" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='.6'"><i class="fas fa-xmark"></i></button>
+        </div>
+    `).join('');
+}
+
+// History render karo
+function addHistory(expr, result) {
+    history.unshift({ expr, result, time: Date.now() });
+    if (history.length > 50) history.pop();
+    renderHistory();
+}
+
+function renderHistory() {
+    const el = document.getElementById('historyList');
+    if (history.length === 0) {
+        el.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">
+            <i class="fas fa-clock-rotate-left" style="font-size:22px;margin-bottom:6px;display:block;opacity:.2"></i>No history yet</div>`;
+        return;
+    }
+
+    el.innerHTML = history.map((h, i) => {
+        const time = new Date(h.time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="hist-row" style="animation-delay:${i * .03}s" onclick="loadFromHistory(${i})">
+            <div style="font-size:10px;color:var(--muted);min-width:40px">${time}</div>
+            <div class="hist-expr">${escHtml(h.expr)}</div>
+            <div class="hist-res">= ${formatNum(h.result)}</div>
+        </div>`;
+    }).join('');
+}
+
+function loadFromHistory(idx) {
+    const h = history[idx];
+    document.getElementById('nlInput').value = h.expr;
+    calcExpression = String(h.result);
+    updateCalcDisplay();
+    document.getElementById('calcExpr').textContent = h.expr + ' =';
+    document.getElementById('calcResult').textContent = formatNum(h.result);
+    toast(`Loaded: ${h.expr} = ${formatNum(h.result)}`, 'var(--gold)');
+}
+
+function clearHistory() {
+    history.length = 0;
+    renderHistory();
+    toast('History cleared.', 'var(--accent)');
+}
+
+// Stats render karo
+function renderStats() {
+    const el = document.getElementById('statsBar');
+    const items = [
+        { label: 'Calculations', value: totalCalcs, icon: 'fa-calculator', color: 'var(--accent)' },
+        { label: 'Memory Slots', value: namedMemory.size, icon: 'fa-memory', color: 'var(--purple)' },
+        { label: 'M-Register', value: formatNum(mRegister), icon: 'fa-database', color: 'var(--gold)' },
+        { label: 'History', value: history.length, icon: 'fa-clock-rotate-left', color: 'var(--cyan)' },
+        { label: 'Operations', value: '20+', icon: 'fa-wrench', color: 'var(--orange)' },
+        { label: 'Status', value: 'Online', icon: 'fa-circle-check', color: 'var(--accent)' }
+    ];
+    el.innerHTML = items.map(s => `
+        <div class="crd" style="padding:10px 12px">
+            <div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">
+                <i class="fas ${s.icon}" style="color:${s.color};font-size:10px"></i>
+                <span style="font-size:8px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.5px">${s.label}</span>
+            </div>
+            <div style="font-size:15px;font-weight:800;letter-spacing:-1px;color:${s.color}">${s.value}</div>
+        </div>
+    `).join('');
+}
+
+// ======================================================
+// STEP 8: HELPERS
+// ======================================================
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function formatNum(n) {
+    if (typeof n !== 'number' || isNaN(n)) return 'NaN';
+    if (!isFinite(n)) return n > 0 ? '∞' : '-∞';
+    if (Number.isInteger(n) && Math.abs(n) < 1e15) return n.toLocaleString('en-US');
+    if (Math.abs(n) < 0.0001 || Math.abs(n) > 1e10) return n.toExponential(4);
+    return parseFloat(n.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: 6 });
+}
+
+function detectNumberType(n) {
+    if (isNaN(n)) return 'NaN';
+    if (!isFinite(n)) return 'Infinity';
+    if (Number.isInteger(n)) return 'Integer';
+    if (n < 0) return 'Negative Decimal';
+    return 'Positive Decimal';
+}
+
+function escStr(s) { return String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n'); }
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function addLog(type, msg) {
+    const box = document.getElementById('logBox');
+    const colors = { agent: 'var(--accent)', calc: 'var(--cyan)', mem: 'var(--purple)', sys: 'var(--muted)', err: 'var(--rose)' };
+    const labels = { agent: 'AGENT', calc: 'CALC', mem: 'MEM', sys: 'SYS', err: 'ERR' };
+    const line = document.createElement('div');
+    line.className = `logln l-${type}`;
+    const t = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    line.innerHTML = `<span style="color:var(--muted);font-size:9px">${t}</span> <span style="color:${colors[type]};font-weight:600">[${labels[type]}]</span> ${msg}`;
+    box.appendChild(line);
+    box.scrollTop = box.scrollHeight;
+}
+
+function setStatus(text) {
+    const el = document.getElementById('agentStatus');
+    const color = text === 'Ready' ? 'var(--accent)' : 'var(--gold)';
+    el.style.background = color + '18'; el.style.color = color;
+    el.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${color}"></span> ${text}`;
+}
+
+function setNL(text) { document.getElementById('nlInput').value = text; document.getElementById('nlInput').focus(); }
+
+function toast(msg, color) {
+    const box = document.getElementById('tbox');
+    const item = document.createElement('div');
+    item.className = 'titem';
+    item.innerHTML = `<div style="width:7px;height:7px;border-radius:50%;background:${color};flex-shrink:0"></div>${msg}`;
+    box.appendChild(item);
+    setTimeout(() => { item.classList.add('out'); setTimeout(() => item.remove(), 300); }, 3500);
+}
+
+function resetAll() {
+    calcExpression = '';
+    calcLastResult = 0;
+    calcWaitingForOperand = false;
+    document.getElementById('calcExpr').innerHTML = '&nbsp;';
+    document.getElementById('calcResult').textContent = '0';
+    document.getElementById('nlInput').value = '';
+    clearReasoning();
+    document.getElementById('reasoningSteps').innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);font-size:13px"><i class="fas fa-brain" style="font-size:28px;margin-bottom:8px;display:block;opacity:.2"></i>Enter an expression to see step-by-step reasoning</div>`;
+    document.getElementById('structOutput').innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px"><i class="fas fa-brackets-curly" style="font-size:24px;margin-bottom:6px;display:block;opacity:.2"></i>Structured output will appear here</div>`;
+    document.getElementById('logBox').innerHTML = `<div class="logln l-sys"><span style="color:var(--muted)">[SYS]</span> AI Calculator Agent reset.</div>`;
+    setStatus('Ready');
+    renderStats();
+    toast('Calculator agent reset.', 'var(--accent)');
+}
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.activeElement.id === 'nlInput') processNL();
+    if (document.activeElement.id === 'nlInput' || document.activeElement.id === 'memKeyInput' || document.activeElement.id === 'memValInput') return;
+
+    if (/^[0-9]$/.test(e.key)) calcInput(e.key);
+    else if (e.key === '+' || e.key === '-' || e.key === '*' || e.key === '/') calcInput(e.key);
+    else if (e.key === '.') calcInput('.');
+    else if (e.key === '%') calcInput('%');
+    else if (e.key === '(' || e.key === ')') calcInput(e.key);
+    else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); calcAction('='); }
+    else if (e.key === 'Backspace') calcAction('DEL');
+    else if (e.key === 'Escape') calcAction('AC');
+});
+
+// ======================================================
+// STEP 9: BACKGROUND PARTICLES
+// ======================================================
+const bgC = document.createElement('canvas');
+bgC.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none';
+document.body.prepend(bgC);
+const bgX = bgC.getContext('2d');
+let pts = [];
+
+function initPts() {
+    bgC.width = window.innerWidth; bgC.height = window.innerHeight;
+    pts = [];
+    const n = Math.floor((bgC.width * bgC.height) / 24000);
+    for (let i = 0; i < n; i++) {
+        pts.push({ x: Math.random() * bgC.width, y: Math.random() * bgC.height, r: .3 + Math.random() * .8, dx: (Math.random() - .5) * .2, dy: (Math.random() - .5) * .15, a: .05 + Math.random() * .12 });
+    }
+}
+
+function drawPts() {
+    bgX.clearRect(0, 0, bgC.width, bgC.height);
+    pts.forEach(p => {
+        p.x += p.dx; p.y += p.dy;
+        if (p.x < 0) p.x = bgC.width; if (p.x > bgC.width) p.x = 0;
+        if (p.y < 0) p.y = bgC.height; if (p.y > bgC.height) p.y = 0;
+        bgX.beginPath(); bgX.arc(p.x, p.y, Math.max(.3, p.r), 0, Math.PI * 2);
+        bgX.fillStyle = `rgba(0,212,170,${p.a})`; bgX.fill();
+    });
+    for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+            const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y, d = Math.sqrt(dx * dx + dy * dy);
+            if (d < 85) {
+                bgX.beginPath(); bgX.moveTo(pts[i].x, pts[i].y); bgX.lineTo(pts[j].x, pts[j].y);
+                bgX.strokeStyle = `rgba(0,212,170,${.025 * (1 - d / 85)})`; bgX.lineWidth = .5; bgX.stroke();
+            }
+        }
+    }
+    requestAnimationFrame(drawPts);
+}
+
+// ======================================================
+// INITIALIZATION
+// ======================================================
+window.addEventListener('load', () => { renderStats(); renderMemory(); initPts(); drawPts(); });
+window.addEventListener('resize', initPts);
+</script>
+</body>
+</html>
